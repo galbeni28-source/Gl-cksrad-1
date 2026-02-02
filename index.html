@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Interaktives Cheat-Rad</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; text-align: center; background: #1a1a2e; color: white; padding-top: 50px; overflow: hidden; }
+        .wheel-container { position: relative; width: 400px; margin: 0 auto; }
+        #canvas { border: 5px solid #fff; border-radius: 50%; background: white; }
+        .arrow { 
+            position: absolute; top: -20px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 20px solid transparent; border-right: 20px solid transparent;
+            border-top: 40px solid #f1c40f; z-index: 10;
+        }
+        #info { font-size: 28px; margin: 25px 0; min-height: 40px; color: #00d2ff; }
+        button { 
+            padding: 15px 40px; font-size: 20px; cursor: pointer; 
+            background: #00d2ff; color: #1a1a2e; border: none; border-radius: 50px; font-weight: bold;
+        }
+        /* Das versteckte Menü */
+        #adminMenu { 
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95); padding: 20px; border: 2px solid #00d2ff; border-radius: 15px; z-index: 100;
+        }
+        input { margin: 5px; padding: 5px; width: 80px; border-radius: 5px; border: none; }
+        label { display: inline-block; width: 80px; text-align: left; }
+    </style>
+</head>
+<body>
+
+    <div class="wheel-container">
+        <div class="arrow"></div>
+        <canvas id="canvas" width="400" height="400"></canvas>
+    </div>
+
+    <div id="info">Drücke 'M' für Einstellungen</div>
+    <button id="spinBtn" onclick="drehen()">DREHEN</button>
+
+    <div id="adminMenu">
+        <h3>🔧 Cheat-Einstellungen</h3>
+        <div id="inputs"></div>
+        <p style="font-size: 12px;">Summe muss 100% sein! (Benett auf 0 setzen)</p>
+        <button onclick="saveSettings()">Speichern & Schließen</button>
+    </div>
+
+    <script>
+        let participants = [
+            { name: "Felix", prob: 80, color: "#2ecc71" },
+            { name: "Rosalie", prob: 10, color: "#e74c3c" },
+            { name: "Benett", prob: 0, color: "#9b59b6" },
+            { name: "Lea", prob: 10, color: "#3498db" }
+        ];
+
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        let startAngle = 0;
+
+        function drawWheel() {
+            const arc = (2 * Math.PI) / participants.length;
+            ctx.clearRect(0, 0, 400, 400);
+            participants.forEach((p, i) => {
+                const angle = startAngle + i * arc;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.moveTo(200, 200);
+                ctx.arc(200, 200, 200, angle, angle + arc);
+                ctx.fill();
+                ctx.save();
+                ctx.translate(200, 200);
+                ctx.rotate(angle + arc / 2);
+                ctx.fillStyle = "white";
+                ctx.font = "bold 20px Arial";
+                ctx.textAlign = "right";
+                ctx.fillText(p.name, 170, 10);
+                ctx.restore();
+            });
+        }
+
+        function drehen() {
+            document.getElementById("spinBtn").disabled = true;
+            const rand = Math.random() * 100;
+            let cumulativeProb = 0;
+            let winnerIndex = 0;
+
+            for (let i = 0; i < participants.length; i++) {
+                cumulativeProb += participants[i].prob;
+                if (rand <= cumulativeProb) {
+                    winnerIndex = i;
+                    break;
+                }
+            }
+
+            const arc = (2 * Math.PI) / participants.length;
+            const rounds = 10 * Math.PI;
+            const targetAngle = (1.5 * Math.PI) - (winnerIndex * arc) - (arc/2);
+            const totalRotation = rounds + targetAngle - (startAngle % (2 * Math.PI));
+
+            const duration = 4000;
+            const start = performance.now();
+            const initialAngle = startAngle;
+
+            function animate(time) {
+                let progress = Math.min((time - start) / duration, 1);
+                let ease = 1 - Math.pow(1 - progress, 3);
+                startAngle = initialAngle + (ease * totalRotation);
+                drawWheel();
+                if (progress < 1) requestAnimationFrame(animate);
+                else {
+                    document.getElementById("info").innerText = "🏆 " + participants[winnerIndex].name + "!";
+                    document.getElementById("spinBtn").disabled = false;
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        // Geheim-Menü Logik
+        window.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'm') {
+                const menu = document.getElementById("adminMenu");
+                menu.style.display = menu.style.display === "block" ? "none" : "block";
+                buildMenu();
+            }
+        });
+
+        function buildMenu() {
+            const container = document.getElementById("inputs");
+            container.innerHTML = "";
+            participants.forEach((p, i) => {
+                container.innerHTML += `<div>
+                    <input type="text" id="n${i}" value="${p.name}"> 
+                    <input type="number" id="p${i}" value="${p.prob}"> %
+                </div>`;
+            });
+        }
+
+        function saveSettings() {
+            participants.forEach((p, i) => {
+                p.name = document.getElementById(`n${i}`).value;
+                p.prob = parseInt(document.getElementById(`p${i}`).value);
+            });
+            document.getElementById("adminMenu").style.display = "none";
+            drawWheel();
+        }
+
+        drawWheel();
+    </script>
+</body>
+</html>
